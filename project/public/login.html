@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login - Clase 7</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main>
+    <h1>Iniciar sesión</h1>
+    <form id="loginForm">
+      <label>
+        Usuario<br>
+        <input type="text" name="username" required />
+      </label>
+      <br><br>
+      <label>
+        Contraseña<br>
+        <input type="password" name="password" required />
+      </label>
+      <br><br>
+      <button type="submit">Entrar</button>
+    </form>
+    <div id="error" style="color: red; margin-top: 1rem;"></div>
+  </main>
+  <script src="/js/login.js"></script>
+</body>
+</html>

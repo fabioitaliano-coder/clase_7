@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-50 flex items-start justify-center py-12 px-4">
+  <main class="w-full max-w-3xl bg-white shadow-md rounded-lg p-8 mt-8">
+    <header class="flex items-center justify-between mb-6">
+      <h1 class="text-xl font-semibold text-gray-800">Dashboard</h1>
+      <div>
+        <button id="signout" class="inline-flex items-center px-3 py-1.5 bg-red-600 text-white rounded-md hover:bg-red-700">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section id="status" class="mb-6 text-sm text-gray-600">Verificando sesión...</section>
+
+    <section id="user-info" class="space-y-3 hidden">
+      <div>
+        <h2 class="text-lg font-medium text-gray-800">Información del usuario</h2>
+        <pre id="user-json" class="mt-2 p-3 bg-gray-100 rounded text-sm overflow-auto"></pre>
+      </div>
+
+      <div>
+        <h3 class="text-md font-medium text-gray-800">Acciones</h3>
+        <div class="mt-2 space-x-2">
+          <button id="refresh-profile" class="px-3 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Refrescar perfil</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="no-session" class="hidden text-center text-sm text-red-600">
+      No hay sesión válida. <a id="back-login" href="./login.html" class="text-indigo-600 underline">Volver a Ingresar</a>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    // Debes usar el mismo SUPABASE_URL y SUPABASE_ANON_KEY (o solo URL si usas el token directo)
+    const SUPABASE_URL = 'https://nelfuehxnqcrkroikhdv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5lbGZ1ZWh4bnFjcmtyb2lraGR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEwNTMzMjIsImV4cCI6MjA3NjYyOTMyMn0.aiZT1CmBi0AHkz_k1ZRKYbxq1-Je1I5dGS6-MflBClk';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const statusEl = document.getElementById('status');
+    const userInfoEl = document.getElementById('user-info');
+    const userJsonEl = document.getElementById('user-json');
+    const noSessionEl = document.getElementById('no-session');
+    const signoutBtn = document.getElementById('signout');
+    const refreshBtn = document.getElementById('refresh-profile');
+
+    function getStoredSession() {
+      try {
+        const raw = localStorage.getItem('auth_token');
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (err) {
+        console.error('Error parseando auth_token:', err);
+        return null;
+      }
+    }
+
+    async function showSession() {
+      const session = getStoredSession();
+      if (!session || !session.access_token) {
+        statusEl.textContent = 'No hay sesión válida.';
+        userInfoEl.classList.add('hidden');
+        noSessionEl.classList.remove('hidden');
+        return;
+      }
+
+      // Configure supabase client to use the stored access token for requests
+      // The client SDK allows passing an auth header per request; easiest is to set the global auth using setAuth (or create a new client)
+      // Here we create a temporary client with service anon key and then set the session token for auth.
+      supabase.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token
+      });
+
+      statusEl.textContent = 'Sesión válida. Cargando perfil...';
+      try {
+        const { data: profile, error } = await supabase.auth.getUser();
+        if (error) {
+          throw error;
+        }
+        userJsonEl.textContent = JSON.stringify(profile?.data?.user ?? profile, null, 2);
+        statusEl.textContent = 'Sesión activa.';
+        userInfoEl.classList.remove('hidden');
+        noSessionEl.classList.add('hidden');
+      } catch (err) {
+        console.error('Error al obtener perfil:', err);
+        statusEl.textContent = 'No se pudo obtener perfil. Token inválido o expirado.';
+        userInfoEl.classList.add('hidden');
+        noSessionEl.classList.remove('hidden');
+      }
+    }
+
+    // Sign out: borra localStorage y vuelve a login
+    signoutBtn.addEventListener('click', async () => {
+      // Opcional: invalidar en Supabase (no estríctamente necesario)
+      const session = getStoredSession();
+      if (session && session.access_token) {
+        try {
+          // Supabase JS no expone signOut for stored external sessions directly, but we can call auth.signOut()
+          await supabase.auth.signOut();
+        } catch (err) {
+          console.warn('Error al signOut remoto (no crítico):', err);
+        }
+      }
+      localStorage.removeItem('auth_token');
+      window.location.href = './login.html';
+    });
+
+    refreshBtn.addEventListener('click', async () => {
+      statusEl.textContent = 'Refrescando perfil...';
+      await showSession();
+    });
+
+    // Inicializa
+    showSession();
+  </script>
+</body>
+</html>
